@@ -8,6 +8,15 @@ and [`docs/decisions-log.md`](https://github.com/GingerGraham/workbench-core/blo
 — check both before proposing anything that touches this module's
 manifest schema or how it integrates with the sync engine.
 
+## Scope
+
+This module installs AI command-line tools, generically, for anyone. It
+is separate from a personal, separately tracked AI-config tool (the
+skills and prompts you have built on top of these tools) by the kind of
+content, not the topic: this module installs the tools, and a personal
+config repository holds what you have built with them. It is the same
+split as "the terraform binary" and "your terraform module library".
+
 ## Non-negotiables
 
 - **Bash 3.2 compatible** — see [below](#bash-32-compatibility).
@@ -78,6 +87,53 @@ still empty. If a release landed on `main` after you branched, check that
 your entry still sits under `[Unreleased]` before you push; a clean merge
 doesn't prove it. See the stale-base check in `workbench-core`'s
 [`docs/release-process.md`](https://github.com/GingerGraham/workbench-core/blob/main/docs/release-process.md#the-changelog-discipline).
+
+### Documentation
+
+`README.md` and `docs/*.md` are user documentation. `wb module docs`
+prints them in the shell and they're published outside GitHub. For the
+layout, see the
+[Module documentation](https://github.com/GingerGraham/workbench-core/blob/main/docs/module-repo-standards.md#module-documentation)
+section of `workbench-core`'s `docs/module-repo-standards.md`.
+
+These rules extend the "Documentation" section of `workbench-core`'s
+`CONTRIBUTING.md`:
+
+- **Write for someone using the module.** Explain why before how. Say what a command does for them, not how it's built.
+- **Plain, literal language.** Short sentences and short paragraphs. Address the reader as "you". British spelling, matching core.
+- **Nothing from design or history in `README.md` or `docs/*.md`.** That means:
+  - no D-numbers;
+  - no `ARCHITECTURE.md`, `decisions-log`, `contracts/` or "principle N";
+  - no Core API function or variable names (`workbench_alias_define`, `_wb_layers_settle`, `WORKBENCH_PROMPT_SET`);
+  - no manifest field names (`register:`, `overrides_src`, `layers:`, `deploy:`);
+  - no `workbench-precursor`, `dotfiles`, Ansible or `host_vars` history;
+  - no decision dates such as "2026-10 decision".
+
+  Replace a dated decision with a plain statement of what happens, for example "Nothing checks this script's contents. Its project publishes no signature or checksum." The material itself moves to `docs/dev/`, the only place D-numbers, Core API names and design rationale may appear.
+- **Safety statements survive the rewrite.** Keep their full meaning, with every condition attached:
+  - what runs as root;
+  - what is downloaded unverified;
+  - what a checksum does and doesn't prove;
+  - opt-ins such as `WORKBENCH_ALLOW_AUR` and `WORKBENCH_GIT_CONTEXT_EXPORT_TOKEN`, and why each is off by default;
+  - threat models (TPM2-only unlock, the multiplexing window, an exported token being readable by child processes);
+  - anything that is never touched or never deleted.
+
+  Cut words around them, never the statement.
+- **Behaviour comes from the code, not the old README.** Before writing about a function, read it. Where the README and the code disagree, write what the code does and flag the mismatch in the PR.
+- **Links:**
+  - Within a module, use relative links.
+  - To another module or to core, use absolute `https://github.com/GingerGraham/workbench-<x>/blob/main/...` URLs.
+  - To core, link to `docs/guide/` pages only, never `docs/architecture.md`, `docs/decisions-log.md` or `contracts/`.
+  - `docs/dev/` may link anywhere.
+- **Consistent example names in every module:**
+  - Contexts: `Personal` and `Acme`.
+  - Providers: `GitHub` and `AzureDevOps`.
+  - Emails: `you@example.com` and `you@acme.example`.
+  - Key IDs: obviously fake hex such as `0xABCD1234EF567890`.
+  - Projects base: `~/Projects`.
+- **Standalone wording:** "Needs workbench-core only." Never "meaningless standalone".
+
+A change that adds, removes or changes a function, alias, installer or setting updates `docs/reference.md` and the concept page for it in the same PR.
 
 ### Tests
 
