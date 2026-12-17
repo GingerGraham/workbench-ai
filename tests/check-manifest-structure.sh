@@ -45,12 +45,13 @@ for key in version core_api register; do
     fi
 done
 
-# 1.9 is where _ensure_npm gained its minimum-Node-version argument, which
+# 1.17 is workbench_pick (claude-add-context's pickers). It also covers 1.9,
+# where _ensure_npm gained the minimum-Node-version argument that
 # shell/installers.sh passes (see the check below).
-if [[ -n "${MANIFEST}" ]] && grep -q '^core_api: ">=1.9 <2.0"$' "${MANIFEST}"; then
-    ok "core_api requires 1.9"
+if [[ -n "${MANIFEST}" ]] && grep -q '^core_api: ">=1.17 <2.0"$' "${MANIFEST}"; then
+    ok "core_api requires 1.17"
 else
-    fail "core_api must be \">=1.9 <2.0\""
+    fail "core_api must be \">=1.17 <2.0\""
 fi
 
 if [[ -n "${MANIFEST}" ]]; then
