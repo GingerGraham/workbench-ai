@@ -93,6 +93,7 @@ Profiles come from `~/.aws/config` and `~/.aws/credentials`, honouring `AWS_CONF
 
 - **SSO.** A profile with `sso_session` (or `sso_start_url`) signs in with `aws sso login`. A role profile whose `source_profile` is an SSO profile signs in through that profile; the lookup follows up to five hops.
 - **`credential_process`.** Claude Code runs the process itself, with no terminal, and stops waiting after 60 seconds. If it asks for input every time, let it cache credentials, or raise `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS`. `claude-context-login` runs it in your terminal, so it can ask once.
+- **Region.** Claude Code uses `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the `region` on the active profile. A region from your shell or from the Context's `settings.json` therefore overrides the profile, and `/setup-bedrock` saves the region you give it as `AWS_REGION` there. A profile chained from another one needs its own `region`: the source profile's is not inherited. `claude-context` shows the region in use, where it comes from, and a note when it differs from the profile's own. This module leaves `AWS_REGION` and `AWS_DEFAULT_REGION` alone when you enter a project, so a value exported in your shell rc applies in every Context.
 - **Keys.** Checked with `aws sts get-caller-identity`. Update them with `aws configure --profile <name>`.
 
 ## What workbench writes, and never changes afterwards

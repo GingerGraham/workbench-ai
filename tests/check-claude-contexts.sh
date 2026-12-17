@@ -141,6 +141,23 @@ case "$1" in
         claude -p hi
         echo "RC $?"
         ;;
+    region-profile)
+        claude-add-context customer-one --aws-profile sso1 >/dev/null
+        enter customer-one
+        claude-context
+        ;;
+    region-env-override)
+        claude-add-context customer-one --aws-profile sso1 >/dev/null
+        enter customer-one
+        AWS_DEFAULT_REGION=us-east-1 claude-context
+        ;;
+    region-settings-override)
+        claude-add-context customer-one --aws-profile sso1 --region us-east-1 >/dev/null
+        enter customer-one
+        # The seed writes AWS_REGION only when the profile has none; put one there as /setup-bedrock would.
+        jq '.env.AWS_REGION = "us-east-1"' "${ROOT}/customer-one/settings.json" > "${HOME}/s.json" && mv "${HOME}/s.json" "${ROOT}/customer-one/settings.json"
+        AWS_DEFAULT_REGION=eu-west-1 claude-context
+        ;;
     remove-no-tty)
         mkdir -p "${ROOT}/employer"
         claude-remove-context employer
@@ -236,6 +253,22 @@ run_suite() { # <shell>
         && has '/repo/.claude/settings.local.json is part of this project and sets: apiKeyHelper' && has '^RC 0' \
         && ok "[${sh_name}] a subdirectory's own settings and the git root's committed settings.local.json are both named" \
         || { fail "[${sh_name}] subdirectory settings lookup wrong"; show; }
+
+    run_driver "${sh}" region-profile
+    has "^Region  *eu-west-2 (AWS profile 'sso1')" && ! has 'Note:' \
+        && ok "[${sh_name}] claude-context shows the profile's region as the source when nothing overrides it" \
+        || { fail "[${sh_name}] claude-context region (profile) wrong"; show; }
+
+    run_driver "${sh}" region-env-override
+    has '^Region  *us-east-1 (AWS_DEFAULT_REGION in your environment)' \
+        && has "Note: profile 'sso1' sets eu-west-2, but AWS_DEFAULT_REGION in your environment takes priority" \
+        && ok "[${sh_name}] claude-context names AWS_DEFAULT_REGION as the override of the profile's region" \
+        || { fail "[${sh_name}] claude-context missed an AWS_DEFAULT_REGION override"; show; }
+
+    run_driver "${sh}" region-settings-override
+    has "^Region  *us-east-1 (AWS_REGION in this Context's settings.json)" && has 'Note: profile' \
+        && ok "[${sh_name}] a region in settings.json beats the environment, and is reported with a note" \
+        || { fail "[${sh_name}] settings.json region precedence wrong"; show; }
 
     run_driver "${sh}" remove-no-tty
     has 'needs a terminal' && has 'STILL-THERE' \

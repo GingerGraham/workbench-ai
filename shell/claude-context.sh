@@ -88,6 +88,27 @@ _wb_claude_aws_profile() {
     printf '%s\n' "${profile:-${AWS_PROFILE:-}}"
 }
 
+# _wb_claude_aws_region <profile>
+# The region Claude Code will use and where it comes from, as "<region>|<source>".
+# Claude Code's order: AWS_REGION, AWS_DEFAULT_REGION, then the active
+# profile's own region. A value in the Context's settings.json "env" block
+# replaces the same variable from your shell, as it does inside Claude Code.
+# Calls `aws` for the profile's region, so never run it at shell start.
+_wb_claude_aws_region() {
+    local profile="$1" value
+    value="$(_wb_claude_env_value "${CLAUDE_CONFIG_DIR:-}" AWS_REGION)"
+    if [[ -n "${value}" ]]; then echo "${value}|AWS_REGION in this Context's settings.json"; return 0; fi
+    if [[ -n "${AWS_REGION:-}" ]]; then echo "${AWS_REGION}|AWS_REGION in your environment"; return 0; fi
+    value="$(_wb_claude_env_value "${CLAUDE_CONFIG_DIR:-}" AWS_DEFAULT_REGION)"
+    if [[ -n "${value}" ]]; then echo "${value}|AWS_DEFAULT_REGION in this Context's settings.json"; return 0; fi
+    if [[ -n "${AWS_DEFAULT_REGION:-}" ]]; then echo "${AWS_DEFAULT_REGION}|AWS_DEFAULT_REGION in your environment"; return 0; fi
+    if [[ -n "${profile}" ]] && command -v aws >/dev/null 2>&1; then
+        value="$(aws configure get region --profile "${profile}" 2>/dev/null)"
+        if [[ -n "${value}" ]]; then echo "${value}|AWS profile '${profile}'"; return 0; fi
+    fi
+    echo "|"
+}
+
 # ── AWS profiles ─────────────────────────────────────────────────────────────
 
 # _wb_aws_profile_kind <profile>
@@ -486,7 +507,7 @@ claude-context-login() {
 }
 
 claude-context() {
-    local provider profile region
+    local provider profile region resolved region_src own
     case "${1:-}" in
         -h|--help)
             echo "Usage: claude-context   Shows the Claude Context for this folder and how it signs in."
@@ -507,9 +528,24 @@ claude-context() {
     printf '%-15s %s\n' "Provider" "$(_wb_claude_provider_label "${provider}")"
     if [[ "${provider}" == "bedrock" ]]; then
         profile="$(_wb_claude_aws_profile)"
-        region="$(_wb_claude_env_value "${CLAUDE_CONFIG_DIR}" AWS_REGION)"
+        resolved="$(_wb_claude_aws_region "${profile}")"
+        region="${resolved%%|*}"
+        region_src="${resolved#*|}"
         printf '%-15s %s\n' "AWS profile" "${profile:-(none: a Bedrock API key or environment credentials)}"
-        printf '%-15s %s\n' "Region" "${region:-${AWS_REGION:-(from the AWS profile)}}"
+        if [[ -n "${region}" ]]; then
+            printf '%-15s %s\n' "Region" "${region} (${region_src})"
+        else
+            printf '%-15s %s\n' "Region" "(none set: Claude Code uses its default)"
+        fi
+        # A region from the environment or settings that differs from the
+        # profile's own is the usual reason Claude Code uses a region you
+        # didn't expect.
+        if [[ -n "${profile}" && "${region_src}" != "AWS profile "* ]] && command -v aws >/dev/null 2>&1; then
+            own="$(aws configure get region --profile "${profile}" 2>/dev/null)"
+            if [[ -n "${own}" && "${own}" != "${region}" ]]; then
+                printf '%-15s %s\n' "" "Note: profile '${profile}' sets ${own}, but ${region_src} takes priority."
+            fi
+        fi
         printf '%-15s %s\n' "Sign in" "claude-context-login"
     elif command claude auth status >/dev/null 2>&1; then
         printf '%-15s %s\n' "Login" "signed in (claude auth status --text for the account)"
