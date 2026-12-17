@@ -543,7 +543,7 @@ claude-context() {
         if [[ -n "${profile}" && "${region_src}" != "AWS profile "* ]] && command -v aws >/dev/null 2>&1; then
             own="$(aws configure get region --profile "${profile}" 2>/dev/null)"
             if [[ -n "${own}" && "${own}" != "${region}" ]]; then
-                printf '%-15s %s\n' "" "Note: profile '${profile}' sets ${own}, but ${region_src} takes priority."
+                printf '%-15s %s\n' "" "Note: profile '${profile}' sets ${own}, but ${region_src} takes priority. Set it for this Context: claude-context-region <region>"
             fi
         fi
         printf '%-15s %s\n' "Sign in" "claude-context-login"
@@ -552,6 +552,125 @@ claude-context() {
     else
         printf '%-15s %s\n' "Login" "not signed in: claude-context-login"
     fi
+}
+
+_wb_claude_region_usage() {
+    command cat <<'EOF'
+Usage: claude-context-region [<region>] [--remove] [--context <context>]
+
+Sets the AWS region Claude Code uses in a Bedrock Claude Context, by writing
+AWS_REGION into the "env" block of the Context's settings.json. AWS_REGION
+outranks AWS_DEFAULT_REGION and the AWS profile's own region, so it holds
+however Claude Code is started. Run it inside one of the Context's projects,
+or name the Context with --context.
+
+  <region>      e.g. eu-west-2. Changes an AWS_REGION already there.
+  --remove      Takes AWS_REGION out again, so the environment or the AWS
+                profile's region applies.
+  --context     The Claude Context to change, instead of this folder's.
+
+With no region, shows the region in use and where it comes from. Restart
+Claude Code afterwards. Model pins made with /setup-bedrock keep their own
+region prefix: re-run /setup-bedrock, or set ANTHROPIC_BEDROCK_REGION_PREFIX.
+Needs jq to write the file.
+EOF
+}
+
+claude-context-region() {
+    local ctx="${WORKBENCH_CLAUDE_CONTEXT:-}" region="" remove="" dir settings provider current profile resolved
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -h|--help) _wb_claude_region_usage; return 0 ;;
+            --remove) remove=1; shift ;;
+            -c|--context)
+                if [[ -z "${2:-}" ]]; then
+                    log_error "$1 needs a value"
+                    return 2
+                fi
+                ctx="$(_str_lower "$2" | tr ' ' '-')"
+                shift 2
+                ;;
+            -*)
+                log_error "Unknown option: $1"
+                _wb_claude_region_usage >&2
+                return 2
+                ;;
+            *)
+                if [[ -n "${region}" ]]; then
+                    log_error "One region at a time: '${region}' and '$1'"
+                    return 2
+                fi
+                region="$1"
+                shift
+                ;;
+        esac
+    done
+
+    case "${ctx}" in
+        '')
+            log_error "There's no Claude Context in this folder. cd into a project, or name one: claude-context-region <region> --context <context>"
+            return 1
+            ;;
+        -*|.*|*[!a-z0-9._-]*)
+            log_error "Not a Context name: '${ctx}'"
+            return 2
+            ;;
+    esac
+    dir="$(_wb_claude_contexts_root)/${ctx}"
+    settings="${dir}/settings.json"
+    if [[ ! -d "${dir}" ]]; then
+        log_error "There's no Claude Context '${ctx}'. List them: claude-list-contexts"
+        return 1
+    fi
+    provider="$(CLAUDE_CODE_USE_BEDROCK='' CLAUDE_CODE_USE_MANTLE='' CLAUDE_CODE_USE_VERTEX='' CLAUDE_CODE_USE_FOUNDRY='' \
+        _wb_claude_provider "${dir}")"
+    if [[ "${provider}" != "bedrock" ]]; then
+        log_error "Context '${ctx}' uses $(_wb_claude_provider_label "${provider}"). An AWS region only applies to Amazon Bedrock."
+        return 1
+    fi
+
+    if [[ -z "${region}" && -z "${remove}" ]]; then
+        profile="$(CLAUDE_CONFIG_DIR="${dir}" _wb_claude_aws_profile)"
+        resolved="$(CLAUDE_CONFIG_DIR="${dir}" _wb_claude_aws_region "${profile}")"
+        if [[ -n "${resolved%%|*}" ]]; then
+            echo "Context '${ctx}' uses region ${resolved%%|*} (${resolved#*|})."
+        else
+            echo "Context '${ctx}' has no region set: Claude Code uses its default."
+        fi
+        echo "Set one: claude-context-region <region>      Remove the one in settings.json: claude-context-region --remove"
+        return 0
+    fi
+    if [[ -n "${region}" && -n "${remove}" ]]; then
+        log_error "Give a region or --remove, not both."
+        return 2
+    fi
+
+    current="$(_wb_claude_env_value "${dir}" AWS_REGION)"
+    if [[ -n "${remove}" ]]; then
+        if [[ -z "${current}" ]]; then
+            log_info "${settings} has no AWS_REGION, so there is nothing to remove."
+            return 0
+        fi
+        # shellcheck disable=SC2016  # jq program
+        _wb_claude_json_write "${settings}" 'del(.env.AWS_REGION)' || return 1
+        log_info "Removed AWS_REGION (${current}) from Context '${ctx}'. Restart Claude Code to pick it up."
+        return 0
+    fi
+
+    # The shape Claude Code accepts: no slash, dot or space (eu-west-2,
+    # us-gov-west-1, ap-southeast-1).
+    if ! grep -Ex '[a-z]{2}(-[a-z]+)+-[0-9]+' <<< "${region}" >/dev/null; then
+        log_error "'${region}' doesn't look like an AWS region (for example eu-west-2)."
+        return 2
+    fi
+    # shellcheck disable=SC2016  # $r is a jq variable
+    _wb_claude_json_write "${settings}" --arg r "${region}" '.env = ((.env // {}) + {AWS_REGION: $r})' || return 1
+    if [[ -n "${current}" && "${current}" != "${region}" ]]; then
+        log_info "Context '${ctx}' now uses region ${region} (was ${current}). Restart Claude Code to pick it up."
+    else
+        log_info "Context '${ctx}' now uses region ${region}. Restart Claude Code to pick it up."
+    fi
+    echo "Model pins from /setup-bedrock keep their own region prefix: re-run /setup-bedrock, or set ANTHROPIC_BEDROCK_REGION_PREFIX."
 }
 
 claude-list-contexts() {

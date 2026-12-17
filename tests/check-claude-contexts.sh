@@ -158,6 +158,36 @@ case "$1" in
         jq '.env.AWS_REGION = "us-east-1"' "${ROOT}/customer-one/settings.json" > "${HOME}/s.json" && mv "${HOME}/s.json" "${ROOT}/customer-one/settings.json"
         AWS_DEFAULT_REGION=eu-west-1 claude-context
         ;;
+    region-cmd)
+        claude-add-context customer-one --aws-profile sso1 >/dev/null
+        enter customer-one
+        claude-context-region
+        claude-context-region eu-west-1
+        echo "RC $?"
+        claude-context-region us-east-1
+        echo "RC2 $?"
+        claude-context-region
+        claude-context-region --remove
+        echo "RC3 $?"
+        AWS_DEFAULT_REGION=ap-southeast-2 claude-context-region
+        claude-context-region --remove
+        echo "RC4 $?"
+        claude-context-region "eu west"
+        echo "RC5 $?"
+        claude-context-region eu-west-2 --remove
+        echo "RC6 $?"
+        ;;
+    region-cmd-other)
+        mkdir -p "${ROOT}/employer"
+        claude-context-region eu-west-2 --context employer
+        echo "RC $?"
+        claude-add-context customer-two --aws-profile sso1 >/dev/null
+        claude-context-region eu-west-2 --context "Customer Two"
+        echo "RC2 $?"
+        jq -r '.env.AWS_REGION + " " + .env.AWS_PROFILE' "${ROOT}/customer-two/settings.json"
+        claude-context-region
+        echo "RC3 $?"
+        ;;
     remove-no-tty)
         mkdir -p "${ROOT}/employer"
         claude-remove-context employer
@@ -269,6 +299,26 @@ run_suite() { # <shell>
     has "^Region  *us-east-1 (AWS_REGION in this Context's settings.json)" && has 'Note: profile' \
         && ok "[${sh_name}] a region in settings.json beats the environment, and is reported with a note" \
         || { fail "[${sh_name}] settings.json region precedence wrong"; show; }
+
+    run_driver "${sh}" region-cmd
+    has "uses region eu-west-2 (AWS profile 'sso1')" && has 'now uses region eu-west-1\.' && has '^RC 0' \
+        && has 'now uses region us-east-1 (was eu-west-1)' && has "uses region us-east-1 (AWS_REGION in this Context's settings.json)" \
+        && has 'uses region ap-southeast-2 (AWS_DEFAULT_REGION in your environment)' \
+        && has 'Removed AWS_REGION (us-east-1)' && has '^RC3 0' && has 'nothing to remove' && has '^RC4 0' \
+        && ok "[${sh_name}] claude-context-region reports, sets, changes and removes AWS_REGION" \
+        || { fail "[${sh_name}] claude-context-region set/change/remove wrong"; show; }
+    has "doesn't look like an AWS region" && has '^RC5 2' && has 'not both' && has '^RC6 2' \
+        && ok "[${sh_name}] ...a malformed region, or a region with --remove, is refused" \
+        || { fail "[${sh_name}] claude-context-region accepted bad input"; show; }
+    [[ "$(jq -r '.env.AWS_PROFILE + " " + .env.CLAUDE_CODE_USE_BEDROCK + " " + (.awsAuthRefresh // "")' "${settings}" 2>/dev/null)" == "sso1 1 aws sso login --profile sso1" ]] \
+        && [[ "$(stat -c '%a' "${settings}" 2>/dev/null || stat -f '%Lp' "${settings}")" == "600" ]] \
+        && ok "[${sh_name}] ...the other settings are untouched and the file stays 0600" \
+        || { fail "[${sh_name}] claude-context-region disturbed settings.json"; show; cat "${settings}" 2>/dev/null; }
+
+    run_driver "${sh}" region-cmd-other
+    has 'uses Anthropic account or API key' && has '^RC 1' && has '^eu-west-2 sso1$' && has '^RC2 0' && has '^RC3 1' \
+        && ok "[${sh_name}] claude-context-region --context names another Context, refuses a non-Bedrock one, and needs one outside a project" \
+        || { fail "[${sh_name}] claude-context-region --context wrong"; show; }
 
     run_driver "${sh}" remove-no-tty
     has 'needs a terminal' && has 'STILL-THERE' \

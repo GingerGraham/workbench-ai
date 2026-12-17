@@ -35,6 +35,7 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `claude-context` | Shows this folder's Claude Context, provider, AWS profile and login state. |
+| `claude-context-region [<region>] [--remove] [--context <context>]` | Sets the AWS region of a Bedrock Context: writes `AWS_REGION` into the `env` block of its `settings.json`. `--remove` takes it out again. With no region, shows the region in use and where it comes from. |
 | `claude-list-contexts` | A table of every Claude Context and how it reaches Claude. |
 | `claude-context-login` | Signs in the way the Context needs. See below. |
 | `claude-remove-context <context>` | Asks you to type the name, signs out (which clears the macOS Keychain entry for that folder), then deletes the folder. Needs a terminal. |
@@ -93,12 +94,12 @@ Profiles come from `~/.aws/config` and `~/.aws/credentials`, honouring `AWS_CONF
 
 - **SSO.** A profile with `sso_session` (or `sso_start_url`) signs in with `aws sso login`. A role profile whose `source_profile` is an SSO profile signs in through that profile; the lookup follows up to five hops.
 - **`credential_process`.** Claude Code runs the process itself, with no terminal, and stops waiting after 60 seconds. If it asks for input every time, let it cache credentials, or raise `CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS`. `claude-context-login` runs it in your terminal, so it can ask once.
-- **Region.** Claude Code uses `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the `region` on the active profile. A region from your shell or from the Context's `settings.json` therefore overrides the profile, and `/setup-bedrock` saves the region you give it as `AWS_REGION` there. A profile chained from another one needs its own `region`: the source profile's is not inherited. `claude-context` shows the region in use, where it comes from, and a note when it differs from the profile's own. This module leaves `AWS_REGION` and `AWS_DEFAULT_REGION` alone when you enter a project, so a value exported in your shell rc applies in every Context.
+- **Region.** Claude Code uses `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the `region` on the active profile. A region from your shell or from the Context's `settings.json` therefore overrides the profile, and `/setup-bedrock` saves the region you give it as `AWS_REGION` there. A profile chained from another one needs its own `region`: the source profile's is not inherited. `claude-context` shows the region in use, where it comes from, and a note when it differs from the profile's own. To pin a Context to one region whatever your shell exports, run `claude-context-region eu-west-2` in one of its projects; `claude-context-region --remove` hands the choice back to the environment and the profile. Editing `settings.json` by hand does the same. This module leaves `AWS_REGION` and `AWS_DEFAULT_REGION` alone when you enter a project, so a value exported in your shell rc applies in every Context.
 - **Keys.** Checked with `aws sts get-caller-identity`. Update them with `aws configure --profile <name>`.
 
 ## What workbench writes, and never changes afterwards
 
-`claude-add-context` writes `settings.json` in the Context's folder only when the file has none of the keys it would add, and never changes them later. Claude Code and you own the file from then on: use `/setup-bedrock` and `/config`. A second `claude-add-context` for a Context that already has Bedrock settings leaves them as they are and says so.
+`claude-add-context` writes `settings.json` in the Context's folder only when the file has none of the keys it would add, and never changes them later. The one command that changes a key afterwards is `claude-context-region`, and only `AWS_REGION`, when you run it. Claude Code and you own the file from then on: use `/setup-bedrock` and `/config`. A second `claude-add-context` for a Context that already has Bedrock settings leaves them as they are and says so.
 
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` is seeded in a Bedrock Context, so telemetry, error reports and feedback from a customer's Context do not go to Anthropic. It also stops auto-updates in that Context. The Claude Code binary is shared, so your other Contexts still update it. Remove the key if you want it otherwise.
 

@@ -18,6 +18,11 @@ All notable changes to `workbench-ai` are documented here.
   Context exists. With workbench-git 1.9 or newer a project's Context is picked
   up automatically; otherwise add `use claude_context <context>` to the
   project's `.envrc`. Needs direnv, and `jq` to seed settings.
+- **`claude-context-region`** sets or removes the AWS region of a Bedrock
+  Context (`AWS_REGION` in its `settings.json`), so a region exported in your
+  shell, such as a machine-wide `AWS_DEFAULT_REGION`, doesn't override the one
+  a client's profile needs. `claude-context` now reports the region in use, where
+  it comes from, and when it overrides the profile's own.
 - **A `claude` wrapper** (left alone if you have your own `claude` alias or
   function). In a git Context without a Claude Context it refuses to start and
   names the command to create one; in a Bedrock Context `claude auth login`

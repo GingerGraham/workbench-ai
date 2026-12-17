@@ -62,6 +62,7 @@ Claude Code keeps its login, settings and history in one folder, `~/.claude`. Cl
 | `claude-add-context [<context>] [--anthropic [--org <uuid>]] [--bedrock [--aws-profile <name>] [--region <r>]] [--later]` | Creates the folder. In a terminal, a missing Context or provider is picked from a list. |
 | `claude-context-login` | Signs in the way the Context needs: `claude auth login`, `aws sso login`, or a check of the AWS profile. |
 | `claude-context` | Shows this folder's Claude Context, provider, AWS profile and login state. |
+| `claude-context-region [<region>] [--remove]` | Sets (or removes) `AWS_REGION` in a Bedrock Context's `settings.json`; with no region, shows the region in use and where it comes from. |
 | `claude-list-contexts` | A table of Contexts. |
 | `claude-remove-context <context>` | Asks you to type the name, signs out, then deletes the folder. Needs a terminal. |
 
