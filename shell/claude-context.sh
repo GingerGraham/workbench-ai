@@ -155,7 +155,7 @@ _wb_claude_aws_login() {
         return 0
     fi
     if ! command -v aws >/dev/null 2>&1; then
-        log_error "Context '${ctx}' uses AWS profile '${profile}', but the AWS CLI isn't installed: install-aws (workbench-cloud), or your package manager."
+        log_error "Context '${ctx}' uses AWS profile '${profile}', but the AWS CLI isn't installed: wb tools install aws (with workbench-cloud), or your package manager."
         return 1
     fi
     kind="$(_wb_aws_profile_kind "${profile}")"
@@ -274,7 +274,7 @@ _wb_claude_pick_git_context() {
 _wb_claude_setup_bedrock() {
     local slug="$1" dir="$2" profile="$3" region="$4" kind refresh=""
     if ! command -v aws >/dev/null 2>&1; then
-        log_error "The AWS CLI isn't installed: install-aws (workbench-cloud), or your package manager."
+        log_error "The AWS CLI isn't installed: wb tools install aws (with workbench-cloud), or your package manager."
         log_info "Or run claude in one of '${slug}'s projects and choose 3rd-party platform -> Amazon Bedrock, which also takes a Bedrock API key."
         return 1
     fi

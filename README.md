@@ -71,7 +71,7 @@ Claude Code keeps its login, settings and history in one folder, `~/.claude`. Cl
 
 - direnv, for Claude Contexts. Any install works; `wb tools install direnv` with [workbench-shell](https://github.com/GingerGraham/workbench-shell) installs it.
 - `jq`, to let `claude-add-context` seed a Context's settings. Optional: without it, set the Context up in Claude Code itself.
-- The AWS CLI, for Bedrock Contexts. `install-aws` from [workbench-cloud](https://github.com/GingerGraham/workbench-cloud) installs it.
+- The AWS CLI, for Bedrock Contexts. `wb tools install aws` with [workbench-cloud](https://github.com/GingerGraham/workbench-cloud) installs it.
 - Linux or macOS. Claude Code also has an npm route for other systems, and Antigravity does not.
 - `curl` for the install scripts.
 - Node.js, when npm is used. `wb tools install nvm` from [workbench-devtools](https://github.com/GingerGraham/workbench-devtools) installs a current one. See [Languages](https://github.com/GingerGraham/workbench-devtools/blob/main/docs/languages.md).

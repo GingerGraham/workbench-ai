@@ -122,4 +122,4 @@ Profiles come from `~/.aws/config` and `~/.aws/credentials`, honouring `AWS_CONF
 
 - [workbench-git](https://github.com/GingerGraham/workbench-git): the git Contexts and the generated `.envrc` that names each project's Context. [Projects](https://github.com/GingerGraham/workbench-git/blob/main/docs/projects.md), [CLI contexts](https://github.com/GingerGraham/workbench-git/blob/main/docs/cli-contexts.md).
 - [workbench-shell](https://github.com/GingerGraham/workbench-shell): installs direnv.
-- [workbench-cloud](https://github.com/GingerGraham/workbench-cloud): installs the AWS CLI, with `install-aws`.
+- [workbench-cloud](https://github.com/GingerGraham/workbench-cloud): installs the AWS CLI, with `wb tools install aws`.
