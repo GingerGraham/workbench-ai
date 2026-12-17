@@ -188,6 +188,29 @@ case "$1" in
         claude-context-region
         echo "RC3 $?"
         ;;
+    vscode-print)
+        claude-add-context customer-two --aws-profile sso1 >/dev/null
+        enter customer-two
+        claude-context-vscode
+        echo "RC $?"
+        claude-context-vscode --context Nope
+        echo "RC2 $?"
+        ;;
+    vscode-write)
+        claude-add-context customer-two --aws-profile sso1 >/dev/null
+        enter customer-two
+        mkdir -p proj/plain proj/other proj/comments proj/differs
+        (cd proj/plain && claude-context-vscode --write; echo "RC $?"; claude-context-vscode --write; echo "RC2 $?")
+        mkdir -p proj/other/.vscode proj/comments/.vscode proj/differs/.vscode
+        printf '{\n  "editor.tabSize": 2,\n  "claudeCode.environmentVariables": [{"name": "FOO", "value": "bar"}]\n}\n' > proj/other/.vscode/settings.json
+        printf '{\n  // my settings\n  "editor.tabSize": 2,\n}\n' > proj/comments/.vscode/settings.json
+        printf '{"claudeCode.environmentVariables": [{"name": "CLAUDE_CONFIG_DIR", "value": "/elsewhere"}]}\n' > proj/differs/.vscode/settings.json
+        (cd proj/other && claude-context-vscode --write; echo "RC3 $?")
+        (cd proj/comments && claude-context-vscode --write; echo "RC4 $?")
+        (cd proj/differs && claude-context-vscode --write; echo "RC5 $?")
+        claude-context-vscode --write --folder proj/plain
+        echo "RC6 $?"
+        ;;
     remove-no-tty)
         mkdir -p "${ROOT}/employer"
         claude-remove-context employer
@@ -319,6 +342,29 @@ run_suite() { # <shell>
     has 'uses Anthropic account or API key' && has '^RC 1' && has '^eu-west-2 sso1$' && has '^RC2 0' && has '^RC3 1' \
         && ok "[${sh_name}] claude-context-region --context names another Context, refuses a non-Bedrock one, and needs one outside a project" \
         || { fail "[${sh_name}] claude-context-region --context wrong"; show; }
+
+    run_driver "${sh}" vscode-print
+    has '"name": "CLAUDE_CONFIG_DIR", "value": ".*/claude-contexts/customer-two"' && has '^RC 0' \
+        && has 'Bedrock Context: also turn on' && has "no Claude Context 'nope'" && has '^RC2 1' \
+        && ok "[${sh_name}] claude-context-vscode prints the setting with an absolute path, notes Bedrock, and refuses an unknown Context" \
+        || { fail "[${sh_name}] claude-context-vscode print wrong"; show; }
+
+    run_driver "${sh}" vscode-write
+    pj="${WORK}/home/proj"
+    [[ "$(jq -r '.["claudeCode.environmentVariables"][0] | .name + " " + .value' "${pj}/plain/.vscode/settings.json" 2>/dev/null)" == "CLAUDE_CONFIG_DIR ${WORK}/home/.local/share/claude-contexts/customer-two" ]] \
+        && has '^RC 0' && has 'already points' && has '^RC2 0' \
+        && ok "[${sh_name}] claude-context-vscode --write creates .vscode/settings.json, and a second run changes nothing" \
+        || { fail "[${sh_name}] claude-context-vscode --write wrong"; show; cat "${pj}/plain/.vscode/settings.json" 2>/dev/null; }
+    [[ "$(jq -r '(.["claudeCode.environmentVariables"] | map(.name) | join(",")) + " " + (.["editor.tabSize"] | tostring)' "${pj}/other/.vscode/settings.json" 2>/dev/null)" == "FOO,CLAUDE_CONFIG_DIR 2" ]] \
+        && has '^RC3 0' \
+        && ok "[${sh_name}] ...it adds to an existing plain-JSON file and keeps its other settings" \
+        || { fail "[${sh_name}] claude-context-vscode didn't merge"; show; }
+    has '^RC4 1' && has 'has comments' && has '^RC5 1' && has 'already sets CLAUDE_CONFIG_DIR to /elsewhere' \
+        && grep -q '// my settings' "${pj}/comments/.vscode/settings.json" \
+        && grep -q '/elsewhere' "${pj}/differs/.vscode/settings.json" \
+        && has '^RC6 0' \
+        && ok "[${sh_name}] ...a file with comments, or one that sets another CLAUDE_CONFIG_DIR, is left alone; --folder picks the project" \
+        || { fail "[${sh_name}] claude-context-vscode overwrote a user's file"; show; }
 
     run_driver "${sh}" remove-no-tty
     has 'needs a terminal' && has 'STILL-THERE' \

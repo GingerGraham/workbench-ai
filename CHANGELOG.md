@@ -4,6 +4,16 @@ All notable changes to `workbench-ai` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **`claude-context-vscode`** points the Claude Code extension for VS Code at a
+  project's Claude Context. The extension doesn't read direnv, so it ignored
+  the Context unless VS Code was launched from the project's terminal. The
+  command prints the `claudeCode.environmentVariables` workspace setting that
+  carries `CLAUDE_CONFIG_DIR`, or with `--write` creates `.vscode/settings.json`
+  or adds the setting to a plain-JSON one. A file with comments, or one that
+  already sets `CLAUDE_CONFIG_DIR`, is left as it is.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
