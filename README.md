@@ -1,11 +1,12 @@
 # workbench-ai
 
-Installs the command-line AI coding tools you use in a terminal, Claude Code, GitHub Copilot CLI, Antigravity and Specify, with one command each, and updates them the same way.
+Installs the command-line AI coding tools you use in a terminal, Claude Code, GitHub Copilot CLI, Antigravity and Specify, with one command each, and updates them the same way. It can also give Claude Code a separate login and settings folder for each of your git Contexts, so employer and client work stay apart.
 
 ## Why use it
 
 - You want each tool installed and updated with the same two commands, `wb tools install <name>` and `wb tools upgrade <name>`, instead of four vendors' instructions.
 - Some of these tools need Node.js or `uv`. The installers check first, and say which command gets you the missing one, instead of failing halfway.
+- You use Claude Code for more than one employer or client, and want each project to use its own login, whether that is a claude.ai account or Amazon Bedrock with an AWS profile. See [Claude Contexts](#claude-contexts).
 - You want to know what each installer runs before you run it. The list is below, and it says plainly that none of it is checked.
 
 ## Install
@@ -33,7 +34,7 @@ Each tool starts under its own command: `claude`, `copilot`, `agy` and `specify`
 
 ## What it does
 
-This module has installers and nothing else. It defines no aliases and no shell functions.
+This module has two parts: installers for the tools below, and Claude Contexts, which keeps a Claude Code login and settings folder per git Context. The installers define no aliases and no shell functions.
 
 ### Claude Code
 
@@ -51,8 +52,27 @@ This module has installers and nothing else. It defines no aliases and no shell 
 
 `wb tools install specify` installs GitHub's Specify CLI (spec-kit), a tool for spec-driven development, and starts it as `specify`. It is installed with `uv`, straight from the `github/spec-kit` repository, and needs `uv`. Run `specify init` to scaffold a project, and `specify self check` to see whether a newer release exists.
 
+## Claude Contexts
+
+Claude Code keeps its login, settings and history in one folder, `~/.claude`. Claude Contexts give each [git Context](https://github.com/GingerGraham/workbench-git/blob/main/docs/projects.md) its own folder. direnv picks it when you `cd` into a project, so you log in exactly as you normally would and Claude Code keeps that login for the project's Context. Nothing changes until you create the first one.
+
+| Command | What it does |
+|---|---|
+| `claude` | Wrapper, defined only when you have no `claude` alias or function of your own. Unchanged until a Context exists. In a git Context without a Claude Context it refuses and names `claude-add-context <context>` (bypass: `command claude`). In a Bedrock Context, `claude auth login` runs `claude-context-login`. Otherwise it warns about project settings that override the Context, then runs Claude Code. |
+| `claude-add-context [<context>] [--anthropic [--org <uuid>]] [--bedrock [--aws-profile <name>] [--region <r>]] [--later]` | Creates the folder. In a terminal, a missing Context or provider is picked from a list. |
+| `claude-context-login` | Signs in the way the Context needs: `claude auth login`, `aws sso login`, or a check of the AWS profile. |
+| `claude-context` | Shows this folder's Claude Context, provider, AWS profile and login state. |
+| `claude-context-region [<region>] [--remove]` | Sets (or removes) `AWS_REGION` in a Bedrock Context's `settings.json`; with no region, shows the region in use and where it comes from. |
+| `claude-list-contexts` | A table of Contexts. |
+| `claude-remove-context <context>` | Asks you to type the name, signs out, then deletes the folder. Needs a terminal. |
+
+[Claude Contexts](docs/claude-contexts.md) covers setup, every credential option and the limits.
+
 ## Requirements
 
+- direnv, for Claude Contexts. Any install works; `wb tools install direnv` with [workbench-shell](https://github.com/GingerGraham/workbench-shell) installs it.
+- `jq`, to let `claude-add-context` seed a Context's settings. Optional: without it, set the Context up in Claude Code itself.
+- The AWS CLI, for Bedrock Contexts. `wb tools install aws` with [workbench-cloud](https://github.com/GingerGraham/workbench-cloud) installs it.
 - Linux or macOS. Claude Code also has an npm route for other systems, and Antigravity does not.
 - `curl` for the install scripts.
 - Node.js, when npm is used. `wb tools install nvm` from [workbench-devtools](https://github.com/GingerGraham/workbench-devtools) installs a current one. See [Languages](https://github.com/GingerGraham/workbench-devtools/blob/main/docs/languages.md).
@@ -82,6 +102,7 @@ The install scripts and npm put each tool where their vendors choose, usually in
 
 ## Works with
 
+- [workbench-git](https://github.com/GingerGraham/workbench-git): its generated `.envrc` names each project's git Context, which Claude Contexts follow. Without it, a hand-written `use claude_context <context>` in an `.envrc` does the same.
 - [workbench-devtools](https://github.com/GingerGraham/workbench-devtools): installs Node.js through nvm, and `uv`, which the tools above use. See [Languages](https://github.com/GingerGraham/workbench-devtools/blob/main/docs/languages.md).
 
 ## Working on this module

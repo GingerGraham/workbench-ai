@@ -4,6 +4,36 @@ All notable changes to `workbench-ai` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Claude Contexts: Claude Code keeps a separate login, settings and session
+  history per git Context.** direnv points `CLAUDE_CONFIG_DIR` at
+  `~/.local/share/claude-contexts/<context>/` when you `cd` into a project, so
+  `/login`, `claude auth login`, `/setup-bedrock` and `/config` work as usual
+  and land in that Context's folder. New commands: `claude-add-context`,
+  `claude-context-login`, `claude-context`, `claude-list-contexts` and
+  `claude-remove-context`. Bedrock Contexts work with AWS CLI profiles of every
+  kind (SSO, role chains, `credential_process`, keys), and every credential
+  method Claude Code supports works. Nothing changes until the first Claude
+  Context exists. With workbench-git 1.9 or newer a project's Context is picked
+  up automatically; otherwise add `use claude_context <context>` to the
+  project's `.envrc`. Needs direnv, and `jq` to seed settings.
+- **`claude-context-region`** sets or removes the AWS region of a Bedrock
+  Context (`AWS_REGION` in its `settings.json`), so a region exported in your
+  shell, such as a machine-wide `AWS_DEFAULT_REGION`, doesn't override the one
+  a client's profile needs. `claude-context` now reports the region in use, where
+  it comes from, and when it overrides the profile's own.
+- **A `claude` wrapper** (left alone if you have your own `claude` alias or
+  function). In a git Context without a Claude Context it refuses to start and
+  names the command to create one; in a Bedrock Context `claude auth login`
+  signs in to AWS instead of storing an unused Anthropic login; and it names
+  any provider or credential keys in the project's own `.claude` settings,
+  which Claude Code ranks above the Context. `command claude` bypasses it.
+
+### Changed
+
+- **Needs workbench-core Core API 1.17 or newer** (for the numbered picker).
+
 ## [0.3.2] - 2026-12-08
 
 ### Changed
