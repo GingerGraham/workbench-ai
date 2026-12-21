@@ -63,6 +63,7 @@ Claude Code keeps its login, settings and history in one folder, `~/.claude`. Cl
 | `claude-context-login` | Signs in the way the Context needs: `claude auth login`, `aws sso login`, or a check of the AWS profile. |
 | `claude-context` | Shows this folder's Claude Context, provider, AWS profile and login state. |
 | `claude-context-region [<region>] [--remove]` | Sets (or removes) `AWS_REGION` in a Bedrock Context's `settings.json`; with no region, shows the region in use and where it comes from. |
+| `claude-context-vscode [--write]` | Points the Claude Code extension for VS Code at a project's Claude Context (a workspace setting), since the extension doesn't read direnv. Prints the setting, or writes `.vscode/settings.json`. |
 | `claude-list-contexts` | A table of Contexts. |
 | `claude-remove-context <context>` | Asks you to type the name, signs out, then deletes the folder. Needs a terminal. |
 

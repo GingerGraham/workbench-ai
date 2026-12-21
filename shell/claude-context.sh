@@ -673,6 +673,162 @@ claude-context-region() {
     echo "Model pins from /setup-bedrock keep their own region prefix: re-run /setup-bedrock, or set ANTHROPIC_BEDROCK_REGION_PREFIX."
 }
 
+_wb_claude_vscode_usage() {
+    command cat <<'EOF'
+Usage: claude-context-vscode [--write] [--context <context>] [--folder <dir>]
+
+The Claude Code extension for VS Code doesn't read direnv: it starts Claude
+Code with VS Code's own environment, so a project's Claude Context is only
+used if VS Code was launched from inside it. This gives the extension the
+Context directly, with a workspace setting that points CLAUDE_CONFIG_DIR at the
+Context's folder.
+
+  (no option)   Prints the setting for this folder's Context, to paste into
+                the project's .vscode/settings.json.
+  --write       Writes it for you: creates .vscode/settings.json in the project
+                (the git root, or this folder), or adds the setting to one
+                that is plain JSON. A file with comments, or one that already
+                sets CLAUDE_CONFIG_DIR to something else, is left as it is and
+                the setting is printed instead.
+  --context     The Claude Context to use, instead of this folder's.
+  --folder      The project folder to write into, instead of the git root.
+
+The setting holds an absolute path under your home folder, so keep
+.vscode/settings.json out of the project's commits (a workspace setting is
+read per project, so other editors and colleagues don't need it). Reload the
+VS Code window afterwards.
+EOF
+}
+
+claude-context-vscode() {
+    local ctx="${WORKBENCH_CLAUDE_CONTEXT:-}" write="" folder="" dir target existing tmp
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -h|--help) _wb_claude_vscode_usage; return 0 ;;
+            --write) write=1; shift ;;
+            -c|--context)
+                if [[ -z "${2:-}" ]]; then
+                    log_error "$1 needs a value"
+                    return 2
+                fi
+                ctx="$(_str_lower "$2" | tr ' ' '-')"
+                shift 2
+                ;;
+            --folder)
+                if [[ -z "${2:-}" ]]; then
+                    log_error "$1 needs a value"
+                    return 2
+                fi
+                folder="$2"
+                shift 2
+                ;;
+            *)
+                log_error "Unknown option: $1"
+                _wb_claude_vscode_usage >&2
+                return 2
+                ;;
+        esac
+    done
+
+    case "${ctx}" in
+        '')
+            log_error "There's no Claude Context in this folder. cd into a project, or name one: claude-context-vscode --context <context>"
+            return 1
+            ;;
+        -*|.*|*[!a-z0-9._-]*)
+            log_error "Not a Context name: '${ctx}'"
+            return 2
+            ;;
+    esac
+    dir="$(_wb_claude_contexts_root)/${ctx}"
+    if [[ ! -d "${dir}" ]]; then
+        log_error "There's no Claude Context '${ctx}'. List them: claude-list-contexts"
+        return 1
+    fi
+    case "${dir}" in
+        *\"*|*\\*)
+            log_error "The Context folder's path has a quote or backslash in it, which this command won't put in JSON: ${dir}"
+            return 1
+            ;;
+    esac
+
+    if [[ -z "${write}" ]]; then
+        echo "Add this to the project's .vscode/settings.json (Context '${ctx}'):"
+        echo
+        _wb_claude_vscode_snippet "${dir}"
+        echo
+        echo "Or have it written: claude-context-vscode --write. Then reload the VS Code window."
+        _wb_claude_vscode_provider_note "${dir}"
+        return 0
+    fi
+
+    if [[ -z "${folder}" ]]; then
+        if command -v git >/dev/null 2>&1; then
+            folder="$(git rev-parse --show-toplevel 2>/dev/null)"
+        fi
+        folder="${folder:-${PWD}}"
+    fi
+    if [[ ! -d "${folder}" ]]; then
+        log_error "There's no folder ${folder}"
+        return 1
+    fi
+    target="${folder}/.vscode/settings.json"
+
+    if [[ ! -f "${target}" ]]; then
+        command mkdir -p "${folder}/.vscode" || return 1
+        _wb_claude_vscode_snippet "${dir}" > "${target}" || return 1
+        log_info "Wrote ${target}: VS Code's Claude Code uses Context '${ctx}'. Reload the VS Code window."
+        log_info "It holds an absolute path under your home folder: keep it out of the project's commits."
+        _wb_claude_vscode_provider_note "${dir}"
+        return 0
+    fi
+
+    if ! command -v jq >/dev/null 2>&1 || ! jq -e 'type == "object"' "${target}" >/dev/null 2>&1; then
+        log_warn "${target} has comments or isn't plain JSON (or jq is missing), so it's left as it is. Add this yourself:"
+        echo
+        _wb_claude_vscode_snippet "${dir}"
+        return 1
+    fi
+    existing="$(jq -r '(.["claudeCode.environmentVariables"] // []) | map(select(.name == "CLAUDE_CONFIG_DIR")) | .[0].value // ""' "${target}" 2>/dev/null)"
+    if [[ "${existing}" == "${dir}" ]]; then
+        log_info "${target} already points VS Code's Claude Code at Context '${ctx}'."
+        return 0
+    elif [[ -n "${existing}" ]]; then
+        log_warn "${target} already sets CLAUDE_CONFIG_DIR to ${existing}, so it's left as it is. Change it to ${dir} if that's what you want."
+        return 1
+    fi
+    tmp="$(mktemp "${target}.XXXXXX")" || return 1
+    # shellcheck disable=SC2016  # $d is a jq variable
+    if jq --arg d "${dir}" '.["claudeCode.environmentVariables"] = ((.["claudeCode.environmentVariables"] // []) + [{name: "CLAUDE_CONFIG_DIR", value: $d}])' \
+        "${target}" > "${tmp}" && command cat "${tmp}" > "${target}"; then
+        command rm -f "${tmp}"
+        log_info "Added CLAUDE_CONFIG_DIR to ${target}: VS Code's Claude Code uses Context '${ctx}'. Reload the VS Code window."
+        log_info "It holds an absolute path under your home folder: keep it out of the project's commits."
+        _wb_claude_vscode_provider_note "${dir}"
+        return 0
+    fi
+    command rm -f "${tmp}"
+    log_error "Couldn't write ${target}"
+    return 1
+}
+
+# A Bedrock Context signs in through AWS, so the extension's own sign-in
+# screen has to be switched off (a documented setting for third-party providers).
+_wb_claude_vscode_provider_note() {
+    local provider
+    provider="$(CLAUDE_CODE_USE_BEDROCK='' CLAUDE_CODE_USE_MANTLE='' CLAUDE_CODE_USE_VERTEX='' CLAUDE_CODE_USE_FOUNDRY='' \
+        _wb_claude_provider "$1")"
+    if [[ "${provider}" == "bedrock" ]]; then
+        echo "This is a Bedrock Context: also turn on the extension's \"Disable Login Prompt\" setting (claudeCode.disableLoginPrompt), so it doesn't ask for an Anthropic sign-in."
+    fi
+}
+
+# The workspace setting, as the file's whole content: VS Code reads it with
+# JSON-with-comments rules, and the value must be an absolute path.
+_wb_claude_vscode_snippet() {
+    printf '{\n    "claudeCode.environmentVariables": [\n        { "name": "CLAUDE_CONFIG_DIR", "value": "%s" }\n    ]\n}\n' "$1"
+}
+
 claude-list-contexts() {
     local root name provider profile rows
     root="$(_wb_claude_contexts_root)"

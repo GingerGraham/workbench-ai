@@ -36,6 +36,7 @@ Other commands:
 |---|---|
 | `claude-context` | Shows this folder's Claude Context, provider, AWS profile and login state. |
 | `claude-context-region [<region>] [--remove] [--context <context>]` | Sets the AWS region of a Bedrock Context: writes `AWS_REGION` into the `env` block of its `settings.json`. `--remove` takes it out again. With no region, shows the region in use and where it comes from. |
+| `claude-context-vscode [--write] [--context <context>] [--folder <dir>]` | Gives the Claude Code extension for VS Code the project's Context, which direnv can't do for it. Prints the `claudeCode.environmentVariables` workspace setting, or with `--write` creates or extends `.vscode/settings.json`. A file with comments, or one that already sets `CLAUDE_CONFIG_DIR`, is left as it is. |
 | `claude-list-contexts` | A table of every Claude Context and how it reaches Claude. |
 | `claude-context-login` | Signs in the way the Context needs. See below. |
 | `claude-remove-context <context>` | Asks you to type the name, signs out (which clears the macOS Keychain entry for that folder), then deletes the folder. Needs a terminal. |
@@ -106,7 +107,7 @@ Profiles come from `~/.aws/config` and `~/.aws/credentials`, honouring `AWS_CONF
 ## Limits
 
 - **A project's own settings outrank the Context.** If `.claude/settings.json` in the folder you start Claude Code in, or a committed `.claude/settings.local.json` in the git root, sets a provider or credential key, Claude Code uses it. The `claude` wrapper names those keys before it starts, and then starts. It does not block.
-- **Editors and GUI launches.** The VS Code extension, a launcher, or `command claude` gets the Context only if it inherited `CLAUDE_CONFIG_DIR`. Open the editor from a terminal inside the project, or run `direnv exec <folder> code .`.
+- **Editors and GUI launches.** A launcher, or `command claude`, gets the Context only if it inherited `CLAUDE_CONFIG_DIR`. The Claude Code extension for VS Code doesn't read direnv: it starts Claude Code with VS Code's own environment. Run `claude-context-vscode --write` in the project to give it the Context through its `claudeCode.environmentVariables` setting (an absolute path: the extension doesn't expand `~`), then reload the window. The file holds a path under your home folder, so keep it out of the project's commits. For a Bedrock Context also turn on `claudeCode.disableLoginPrompt`, so the extension doesn't ask for an Anthropic sign-in; the provider settings themselves come from the Context's `settings.json`, which the extension reads. Alternatively open VS Code from a terminal inside the project (`direnv exec . code .`), which works only if no VS Code window is already running. The Claude Code docs don't say whether this setting can be set per workspace or whether terminal mode (`claudeCode.useTerminal`) inherits it: in terminal mode the integrated terminal's own direnv hook applies, as in any terminal.
 - **Background sessions.** Claude Code's background supervisor runs once per config folder, so each Context has its own, with its own sessions.
 - **direnv must be installed and hooked into your shell.** Once a Context exists, this module hooks it in if nothing else has, and warns if direnv is missing.
 
