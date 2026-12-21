@@ -4,6 +4,8 @@ All notable changes to `workbench-ai` are documented here.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 
 - **`claude-context-vscode`** points the Claude Code extension for VS Code at a
