@@ -4,6 +4,8 @@ All notable changes to `workbench-ai` are documented here.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-28
+
 ### Fixed
 
 - With VS Code installed, Copilot CLI is no longer reported as installed because of the stand-in `copilot` command that VS Code's packages add, so `wb tools upgrade` no longer installs a CLI you never asked for.
