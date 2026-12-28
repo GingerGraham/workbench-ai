@@ -41,7 +41,17 @@ install-copilot-cli() {
 }
 
 installed-copilot-cli() {
-    type -P copilot &>/dev/null
+    local found
+    while IFS= read -r found; do
+        [[ -n "${found}" ]] || continue
+        # VS Code's packages link /usr/bin/copilot to a stand-in that offers
+        # to install the CLI. It is not the CLI.
+        case "$(readlink "${found}" 2>/dev/null)" in
+            */copilot-shim/copilot) continue ;;
+        esac
+        return 0
+    done <<< "$(type -aP copilot 2>/dev/null)"
+    return 1
 }
 
 # ── Claude Code install ───────────────────────────────────────────────────────
