@@ -35,6 +35,7 @@ expect() {
     for dir in "$@"; do
         path="${path}${dir}:"
     done
+    # shellcheck disable=SC2123 # a subshell with a PATH of its own
     ( PATH="${path}${WORK}/tools"; installed-copilot-cli )
     rc=$?
     if [[ "${rc}" -eq "${want}" ]]; then
